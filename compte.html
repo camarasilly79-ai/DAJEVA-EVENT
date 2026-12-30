@@ -1,0 +1,94 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<title>Mon espace · DAJEVA EVENT</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#103e35;font:16px/1.5 system-ui;background:#f8f4ea}header{display:flex;justify-content:space-between;align-items:center;padding:22px 5%;font-size:14px}strong,small{letter-spacing:2px}a{color:inherit;text-decoration:none}em{color:#926c15;font-style:normal}main{display:grid;grid-template-columns: .9fr 1.2fr;background:white;width:min(94%,950px);margin:5vh auto;border-radius:26px;overflow:hidden;box-shadow:0 18px 60px #0c332e12}aside{background:radial-gradient(ellipse at bottom right,#226754,#052e29);color:white;padding:48px 36px;position:relative;overflow:hidden}aside:after{content:'';position:absolute;width:315px;height:315px;border:1px solid #dec181;border-radius:50%;bottom:-186px;left:10%;box-shadow:0 0 0 22px #ffffff09,0 0 0 46px #ffffff08}i,aside small{color:#f3d287}h1,h2{font:normal 40px/1.08 Georgia;letter-spacing:-1px;margin:12px 0 20px}section{padding:38px}button,input{font:inherit;color:inherit;padding:12px 15px;border-radius:13px;width:100%;border:1px solid #ccd8d3;background:white}button{cursor:pointer;font-weight:600}button:hover{background:#edf4ef}label{display:block;margin:12px 0;font-size:14px;font-weight:600}input{display:block;margin-top:5px;font-size:16px;font-weight:400}button.primary{background:#103e35;color:white}button:disabled,input:disabled{background:#edf0ec;color:#63726c;cursor:default}button.link{background:transparent;border:0;font-size:14px;text-decoration:underline}button.card{text-align:left;margin:6px 0}button.card span{display:block;font-size:14px;font-weight:400}p{font-size:15px}#notice{background:#fff4d9;padding:12px;border-radius:12px;font-size:14px;margin:0 0 16px}#notice:empty,#msg:empty{display:none}#msg{color:#85431e}footer{text-align:center;font-size:12px;padding:14px}fieldset{margin:0;padding:0;border:0;min-width:0}
+@media(max-width:720px){main{display:block;margin:0 auto}aside{padding:15px 22px}aside h2,aside:after{display:none}section{padding:20px}h1{font-size:32px}header{padding:16px 4%}}
+</style>
+<header><a href="./"><strong>DAJEVA <em>EVENT</em></strong></a><a href="./">← Accueil</a></header>
+<main><aside><small>MON ESPACE</small><h2>Les moments qui <i>nous réunissent.</i></h2></aside><section><div id="notice">Chargement de l’espace…</div><div id="view"><noscript>Activez JavaScript pour afficher les parcours.</noscript></div><p id="msg" role="status"></p></section></main><footer>DAJEVA EVENT · ELCAMOR GROUP · V1.2</footer>
+<script>
+const config={url:'',key:''}
+const ready=location.origin==='https://dajeva.elcamorgroup.com' && /^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(config.url) && config.key.startsWith('sb_publishable_')
+const view=document.querySelector('#view'),notice=document.querySelector('#notice'),msg=document.querySelector('#msg')
+let client,user,busy=false,recovering=false
+const labels={login:'Se connecter',signup:'Créer un compte',forgot:'Recevoir le lien',reset:'Changer le mot de passe',profiles:'Choisir mon espace',organizer:'Organisateur',pro:'Professionnel'}
+const btn=(k,text,style='link')=>'<button type="button" class="'+style+'" data-go="'+k+'">'+text+'</button>'
+function screen(k,info=''){
+ if(!Object.hasOwn(labels,k)||k==='reset'&&!recovering||ready&&!user&&['profiles','organizer','pro'].includes(k)) k='login'
+ notice.textContent=ready?'':'Mode découverte · Les comptes sont désactivés. Aucune donnée personnelle n’est demandée.'
+ msg.textContent=info
+ let html='<h1 tabindex="-1">'+labels[k]+'</h1>'
+ if(k==='profiles'){
+ html+=btn('organizer','Organisateur ↗<span>Préparer un événement, gérer le budget et les invités.</span>','card')+btn('pro','Professionnel ↗<span>Présenter mes services et mes réalisations.</span>','card')
+ }else if(k==='organizer'||k==='pro'){
+ html+='<p>'+(k==='pro'?'Votre fiche prestataire et vos services seront disponibles en V1.7.':'La création de vos événements sera disponible en V1.3.')+'</p>'+btn('profiles','Changer d’espace','primary')
+ }else{
+ const field=(name,label,type,auto)=>'<label>'+label+'<input required name="'+name+'" type="'+type+'" autocomplete="'+auto+'" '+(type==='password'&&k!=='login'?'minlength="10"':'')+'></label>'
+ html+='<form data-mode="'+k+'"><fieldset '+(ready?'':'disabled')+'>'
+ if(k!=='reset')html+=field('email','Adresse e-mail','email','email')
+ if(k!=='forgot')html+=field('password',k==='login'?'Mot de passe':'Mot de passe · 10 caractères minimum','password',k==='login'?'current-password':'new-password')
+ if(k==='signup'||k==='reset')html+=field('confirm','Confirmer le mot de passe','password','new-password')
+ html+='<button class="primary">'+labels[k]+'</button></fieldset></form>'
+ if(k==='login')html+=btn('forgot','Mot de passe oublié ?')+btn('signup','Créer un compte','card')
+ else if(k!=='reset')html+=btn('login','Retour à la connexion')
+ if(!ready)html+=btn('profiles','Explorer les deux profils →','primary')
+ }
+ if(user)html+=btn('exit','Se déconnecter')
+ else if(['profiles','organizer','pro'].includes(k))html+=btn('login','Quitter la découverte')
+ view.innerHTML=html
+ view.querySelector('h1').focus()
+}
+async function logout(){
+ const {error}=await client.auth.signOut({scope:'local'})
+ if(error)throw error
+ user=null;recovering=false;screen('login','Session fermée.')
+}
+view.onclick=async e=>{
+ const k=e.target.closest('[data-go]')?.dataset.go
+ if(!k||busy)return
+ if(k!=='exit')return screen(k)
+ busy=true
+ try{await logout()}catch{msg.textContent='Déconnexion impossible. Réessayez.'}finally{busy=false}
+}
+view.onsubmit=async e=>{
+ e.preventDefault()
+ if(!ready||!client||busy)return
+ const form=e.target,k=form.dataset.mode,data=new FormData(form),email=data.get('email')?.trim(),password=data.get('password')
+ if(data.has('confirm')&&data.get('confirm')!==password){msg.textContent='Les mots de passe sont différents.';return}
+ const url=location.origin+location.pathname
+ busy=true;form.querySelector('fieldset').disabled=true;msg.textContent='Veuillez patienter…'
+ try{
+ let r
+ if(k==='forgot')r=await client.auth.resetPasswordForEmail(email,{redirectTo:url+'?mode=reset'})
+ else if(k==='signup')r=await client.auth.signUp({email,password,options:{emailRedirectTo:url}})
+ else if(k==='login')r=await client.auth.signInWithPassword({email,password})
+ else if(k==='reset'&&recovering)r=await client.auth.updateUser({password})
+ else throw Error()
+ if(r.error)throw r.error
+ if(k==='reset')return await logout()
+ if(k==='forgot')return screen('login','Si un compte correspond, ouvrez le lien reçu dans ce navigateur.')
+ if(!r.data.session)return screen('login','Consultez votre boîte mail pour confirmer votre inscription dans ce navigateur.')
+ user=r.data.session.user;screen('profiles')
+ }catch{msg.textContent=k==='login'?'Connexion impossible. Vérifiez vos identifiants et votre connexion.':'Opération impossible. Vérifiez les champs ou réessayez plus tard.'}
+ finally{form.querySelector('fieldset').disabled=false;busy=false}
+}
+async function init(){
+ if(!ready)return screen(location.hash==='#inscription'?'signup':'login')
+ try{
+ const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/+esm')
+ client=createClient(config.url,config.key,{auth:{flowType:'pkce',detectSessionInUrl:false}})
+ const params=new URLSearchParams(location.search),code=params.get('code')
+ if(location.search)history.replaceState(null,'',location.pathname)
+ if(params.has('error')||params.get('mode')==='reset'&&!code)return screen('forgot','Lien invalide ou expiré.')
+ if(code){
+ const r=await client.auth.exchangeCodeForSession(code)
+ if(r.error)return screen('login','Lien expiré ou ouvert dans un autre navigateur.')
+ recovering=params.get('mode')==='reset'
+ }
+ const r=await client.auth.getUser()
+ user=r.data.user
+ screen(user?(recovering?'reset':'profiles'):(location.hash==='#inscription'?'signup':'login'))
+ }catch{notice.textContent='Service indisponible. Rechargez la page.'}
+}
+init()
+</script></html>
